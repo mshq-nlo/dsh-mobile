@@ -1,0 +1,15 @@
+# Normalise text files so a Windows checkout and a Linux CI run hold the same bytes.
+* text=auto eol=lf
+
+# Windows-only tooling: keep CRLF, PowerShell 5.1 and cmd.exe are happier with it.
+*.ps1 text eol=crlf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Binary payloads: never touch line endings, never diff.
+*.bin binary
+*.png binary
+*.jar binary
+*.jks binary
+*.keystore binary
+*.apk binary

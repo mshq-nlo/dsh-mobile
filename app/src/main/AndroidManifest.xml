@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Owned by the Lead. Every component name below is fixed:
+    dev.mshq.harness.App
+    dev.mshq.harness.MainActivity
+    dev.mshq.harness.SettingsActivity
+    dev.mshq.harness.HarnessService
+    dev.mshq.harness.BootReceiver
+  If a module needs another component, it goes through the Lead.
+
+  Cleartext HTTP is refused globally and allowed only for loopback through
+  res/xml/network_security_config.xml: the harness GUI is served on 127.0.0.1 and
+  the WebView never talks plaintext to anything else.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Doze exemption. Without this declaration the platform silently ignores
+         ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, which App.kt's
+         requestIgnoreBatteryOptimizations() sends (reached from the settings screen),
+         so the exemption could never be granted and the node process stayed exposed to
+         OEM power managers. Play policy grants this permission only to apps whose core
+         function needs it - this build ships as an APK outside Play. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+    <!-- filesystem scopes: broad storage only when the user picks those modes.
+         targetSdk 34 means scoped storage, so READ/WRITE_EXTERNAL_STORAGE no longer
+         grant /storage/emulated/0 (WRITE is not even granted from API 30 on, and READ
+         only reaches media collections). MANAGE_EXTERNAL_STORAGE is the real grant: the
+         app opens the system screen for it (MainActivity.requestBroadStorageIfNeeded)
+         when a broad scope is active. The legacy pair stays declared for API <= 29,
+         including the sideloaded build on old kernels. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29" />
+    <uses-permission
+        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage" />
+
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
+    </queries>
+
+    <application
+        android:name=".App"
+        android:allowBackup="false"
+        android:extractNativeLibs="true"
+        android:icon="@drawable/app_icon"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Harness"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:usesCleartextTraffic="false"
+        tools:targetApi="34">
+
+        <!-- configChanges (P2-4): a font-scale, locale, layout-direction or dark-mode
+             change must not recreate the Activity, because that would throw away the
+             WebView and silently reload the SPA (losing the conversation and the scroll
+             position). MainActivity re-applies the WebView textZoom itself in
+             onConfigurationChanged, and its saved page state is restored by the skin.
+             orientation/screenSize/... stay for the same reason: the layout is built in
+             code and survives without a recreate. -->
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density|fontScale|locale|layoutDirection"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- No harness:// deep link: nothing handled it (the filter only existed as a
+                 BROWSABLE entry point into the activity), so it is gone instead of lying. -->
+        </activity>
+
+        <activity
+            android:name=".SettingsActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
+            android:exported="false"
+            android:label="@string/settings_title"
+            android:parentActivityName=".MainActivity"
+            android:windowSoftInputMode="adjustResize" />
+
+        <service
+            android:name=".HarnessService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="local harness server: a long-running node process the user started" />
+        </service>
+
+        <!-- System broadcasts only: exported is false, the platform still delivers
+             BOOT_COMPLETED to a manifest receiver of the app that declares it.
+             LOCKED_BOOT_COMPLETED is deliberately absent: it only reaches
+             directBootAware components and this app keeps its settings in
+             credential-encrypted storage, so the action could never arrive. -->
+        <receiver
+            android:name=".BootReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

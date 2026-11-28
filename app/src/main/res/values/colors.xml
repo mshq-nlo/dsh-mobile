@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Dark palette of the forced-dark shell. Every name here is read by Kotlin
+  (ContextCompat.getColor) or by a drawable/style; three names that nothing
+  referenced (harness_stroke, harness_warn, harness_white) were dropped in the
+  P2-23 cleanup instead of silently painting nothing.
+-->
+<resources>
+    <color name="harness_bg">#0B0F14</color>
+    <color name="harness_surface">#121820</color>
+    <color name="harness_surface_alt">#1A2230</color>
+    <color name="harness_divider">#223040</color>
+    <color name="harness_accent">#4F8DF7</color>
+    <color name="harness_accent_dim">#2A4A80</color>
+    <color name="harness_text">#E6EDF7</color>
+    <color name="harness_text_dim">#93A4BC</color>
+    <color name="harness_danger">#FF6B6B</color>
+    <color name="harness_ok">#3DDC97</color>
+    <color name="harness_black">#000000</color>
+    <color name="ic_launcher_background">#0B0F14</color>
+</resources>

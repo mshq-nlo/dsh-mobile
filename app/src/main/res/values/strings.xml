@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Все пользовательские строки. Значения намеренно русские: интерфейс приложения
+  русскоязычный. Формат-строки (%1$d, %1$s) вызываются через getString(id, arg).
+  Файл переписан целиком: предыдущая версия была сохранена в двойной кодировке
+  (UTF-8, прочитанный как CP1251), из-за чего весь русский текст был мусором.
+-->
+<resources>
+    <string name="app_name">Harness</string>
+    <string name="settings_title">Настройки</string>
+
+    <!-- boot / shell -->
+    <string name="boot_title">HARNESS</string>
+    <string name="boot_state_stopped">Остановлено</string>
+    <string name="boot_state_preparing">Подготовка</string>
+    <string name="boot_state_starting">Запуск dsh…</string>
+    <string name="boot_state_running">Работает</string>
+    <string name="boot_state_failed">Ошибка</string>
+    <string name="boot_action_start">Запустить</string>
+    <string name="boot_action_stop">Остановить</string>
+    <string name="boot_action_retry">Повторить</string>
+    <string name="boot_error_show">показать лог</string>
+    <string name="boot_error_hide">скрыть лог</string>
+    <string name="boot_open_browser">Открыть в браузере</string>
+    <string name="boot_action_copy_url">Скопировать URL</string>
+    <string name="boot_action_reload_gui">Перезагрузить GUI</string>
+    <string name="boot_url_copied">URL скопирован</string>
+    <string name="boot_copy_url_failed">URL ещё неизвестен — харнесс не запускался</string>
+    <string name="boot_open_browser_failed">Не удалось открыть браузер</string>
+    <string name="boot_gui_crashed">GUI упал</string>
+    <string name="boot_gui_crashed_hint">Рендерер WebView умер (%1$s). Харнесс продолжает работать — перезагрузите интерфейс.</string>
+    <string name="boot_hint_stopped">Харнесс не запущен. «Запустить» поднимет локальный сервер и откроет чат.</string>
+    <string name="boot_step_pid">pid %1$d</string>
+    <string name="boot_step_starting">запуск dsh web</string>
+    <string name="shell_menu">☰</string>
+    <string name="shell_state_unknown">…</string>
+    <string name="settings_back">Назад</string>
+    <string name="panel_close">Закрыть</string>
+
+    <!-- filesystem scope -->
+    <string name="section_files_title">Файловая система</string>
+    <string name="scope_desc">Что агент видит внутри песочницы. Домашний каталог харнесса доступен всегда.</string>
+    <string name="scope_mode_sdcard">SD-карта</string>
+    <string name="scope_mode_full">Полный доступ</string>
+    <string name="scope_mode_whitelist">Только разрешённые пути</string>
+    <string name="scope_mode_blacklist">Всё, кроме запрещённых</string>
+    <string name="scope_mode_single">Одна папка</string>
+    <string name="scope_full_title">Полный доступ</string>
+    <string name="scope_full_warning">ОПАСНО: весь диск</string>
+    <string name="scope_full_message">Агент получит доступ ко всем файлам, которые видит процесс, включая внутренние каталоги приложений и ваши данные. Продолжить?</string>
+    <string name="scope_allowed_title">Разрешённые пути</string>
+    <string name="scope_denied_title">Запрещённые пути</string>
+    <string name="scope_add_path">Добавить путь</string>
+    <string name="scope_add_path_title">Путь</string>
+    <string name="scope_path_hint">/data/local/tmp</string>
+    <string name="scope_path_added">Путь добавлен</string>
+    <string name="scope_path_removed">Путь удалён</string>
+    <string name="scope_path_invalid">Нужен абсолютный путь</string>
+    <string name="scope_no_paths">Пусто</string>
+    <string name="scope_list_inactive">Список не используется в этом режиме</string>
+    <string name="scope_pick_dir">Выбрать папку</string>
+    <string name="scope_root">Root-доступ</string>
+    <string name="scope_root_hint">На проверенных ядрах (Android 16) без root харнесс не запускается: proot не исполняет бинарники образа, работает только chroot через su. См. docs/ROOT.md.</string>
+    <string name="scope_root_mode">Запускать песочницу от root</string>
+    <string name="scope_root_available">su найден: %1$s</string>
+    <string name="scope_root_unknown">su не проверен</string>
+    <string name="scope_visible_count">видно: %1$d</string>
+    <string name="scope_visible_error">План недоступен: %1$s</string>
+    <string name="root_denied_title">Root недоступен</string>
+    <string name="root_denied_message">su не отвечает. Проверьте, что Magisk/KernelSU выдали доступ и запрос не висит в уведомлениях.</string>
+
+    <!-- providers -->
+    <string name="section_providers_title">Провайдеры</string>
+    <string name="providers_desc">Свои OpenAI-совместимые API и встроенные провайдеры.</string>
+    <string name="providers_secrets_warning">Ключи и токены входа лежат в $HOME харнесса внутри rootfs; при доступе с root или в режиме FULL агент может их прочитать.</string>
+    <string name="providers_empty">Пока пусто</string>
+    <string name="providers_add">Добавить провайдера</string>
+    <string name="providers_defaults">Восстановить дефолты</string>
+    <string name="providers_count">Моделей: %1$d</string>
+    <string name="provider_new">Новый провайдер</string>
+    <string name="provider_edit">Изменить провайдера</string>
+    <string name="provider_menu_edit">Изменить</string>
+    <string name="provider_saved">Сохранено</string>
+    <string name="provider_deleted">Провайдер удалён</string>
+    <string name="provider_delete_title">Удаление провайдера</string>
+    <string name="provider_delete_message">Удалить провайдера?</string>
+    <string name="provider_defaults_done">Список провайдеров восстановлен</string>
+    <string name="provider_error_id">Укажите id</string>
+    <string name="provider_error_dup">Провайдер с таким id уже есть</string>
+    <string name="provider_error_base_url">Укажите baseURL</string>
+    <string name="provider_field_id">id</string>
+    <string name="provider_field_name">Название</string>
+    <string name="provider_field_base_url">baseURL</string>
+    <string name="provider_field_key_env">apiKeyEnv</string>
+    <string name="provider_field_headers">Заголовки, по одному в строке: Key: Value</string>
+    <string name="provider_field_models">Модели: id|name|ctx|max</string>
+    <string name="provider_kind_label">Тип</string>
+    <string name="provider_kind_custom">Свой API (OpenAI-совместимый)</string>
+    <string name="provider_kind_account">DeepSeek (аккаунт)</string>
+
+    <!-- account -->
+    <string name="account_title">Аккаунт</string>
+    <string name="account_sign_in">Войти в аккаунт (без API-ключа)</string>
+    <string name="account_sign_out">Выйти</string>
+    <string name="account_sign_in_failed">Не удалось начать вход: %1$s</string>
+    <string name="account_no_browser">Нет браузера для входа</string>
+    <string name="account_replace_key">Вход в аккаунт заменяет вставку API-ключа: токен сохраняется в конфиг харнесса.</string>
+    <string name="account_signed_out">Вход не выполнен</string>
+    <string name="account_state_signed_out">Вход не выполнен</string>
+    <string name="account_state_signing_in">Вход выполняется… откройте %1$s</string>
+    <string name="account_state_signed_in">Вы вошли: %1$s</string>
+    <string name="account_state_error">Ошибка входа: %1$s</string>
+    <string name="account_state_unknown">Состояние входа неизвестно</string>
+
+    <!-- runtime -->
+    <string name="section_runtime_title">Среда</string>
+    <string name="runtime_state">Состояние: %1$s</string>
+    <string name="runtime_dsh_version">dsh</string>
+    <string name="runtime_node_version">Node</string>
+    <string name="runtime_rootfs">rootfs</string>
+    <string name="runtime_home">Домашний каталог</string>
+    <string name="runtime_root">Root</string>
+    <string name="runtime_root_yes">есть</string>
+    <string name="runtime_root_no">нет</string>
+    <string name="runtime_root_unknown">не проверено</string>
+    <string name="runtime_unavailable">недоступно</string>
+    <string name="runtime_start">Запустить</string>
+    <string name="runtime_stop">Остановить</string>
+    <string name="runtime_restart">Перезапустить</string>
+    <string name="runtime_keep_awake">Не гасить экран</string>
+    <string name="runtime_start_boot">Запускать при загрузке</string>
+    <string name="runtime_log_title">Журнал харнесса</string>
+    <string name="runtime_log_open">Показать журнал</string>
+    <string name="runtime_log_empty">Журнал пуст</string>
+    <string name="runtime_reset_env">Сбросить окружение</string>
+    <string name="runtime_reset_title">Сброс окружения</string>
+    <string name="runtime_reset_confirm">Удалить окружение? При следующем запуске оно скачается заново (около 300 МБ).</string>
+    <string name="runtime_reset_done">Окружение сброшено</string>
+    <string name="runtime_reset_failed">Сброс не удался: %1$s</string>
+
+    <string name="action_save">Сохранить</string>
+    <string name="action_cancel">Отмена</string>
+    <string name="action_delete">Удалить</string>
+    <string name="action_add">Добавить</string>
+    <string name="action_ok">ОК</string>
+    <string name="scope_confirm_title">Область доступа расширится</string>
+    <string name="storage_all_files_title">Доступ ко всем файлам</string>
+    <string name="storage_all_files_message">Выбранная область — весь телефон, на Android 11+ для этого нужен системный доступ «Все файлы»: без него приложение видит только свои каталоги. Под root сам харнесс читает диск как root, но список файлов и не-root режим работать не будут.</string>
+    <string name="storage_all_files_open">Открыть настройки</string>
+    <string name="download_unsupported">Не удалось скачать файл</string>
+    <string name="scope_auto_root">Разрешать root, если proot не работает</string>
+    <string name="scope_auto_root_hint">Некоторые ядра запрещают proot запускать программы внутри окружения. С включённым пунктом харнесс в этом случае поднимается через chroot с root-правами (это меняет модель доверия), с выключенным — просто не запускается и говорит почему.</string>
+    <!-- Buttons of the one-time question asked before the first start (MainActivity). -->
+    <string name="scope_auto_root_allow">Разрешить</string>
+    <string name="scope_auto_root_deny">Выключить</string>
+
+    <!-- service: notification texts, failure messages and journal lines
+         (HarnessService.kt, Notifications.kt, App.kt). Placeholders follow the
+         getString(id, arg…) call sites. -->
+    <string name="service_notification_preparing">Подготовка окружения…</string>
+    <string name="service_notification_bootstrap_step">Подготовка: %1$s</string>
+    <string name="service_notification_starting">Харнесс поднимается…</string>
+    <string name="service_notification_running">Харнесс работает</string>
+    <string name="service_notification_restarting">Перезапуск…</string>
+    <string name="service_notification_error">Ошибка: %1$s</string>
+    <string name="service_notification_retry">Ошибка: %1$s — перезапуск %2$d/%3$d через %4$d с</string>
+    <string name="notification_action_stop">Стоп</string>
+    <string name="agent_finished">Ответ готов</string>
+    <string name="channel_harness_name">Харнесс</string>
+    <string name="channel_harness_desc">Состояние локального харнесса</string>
+    <string name="channel_error_name">Ошибки харнесса</string>
+    <string name="channel_error_desc">Сбои запуска харнесса и автоматические перезапуски</string>
+    <string name="channel_agent_desc">Приходит, когда харнесс заканчивает писать ответ</string>
+    <string name="service_failure_exit_code">харнесс завершился (код %1$s)</string>
+    <string name="service_failure_ready_timeout">не дождались строки `dsh web:` за %1$d с</string>
+    <string name="service_failure_no_root">нет root: суперпользователь не выдан этому приложению (KernelSU → «Суперпользователь»)</string>
+    <string name="service_failure_su_broken">не удалось запустить su: каталог данных приложения недоступен приложению (владелец root?) — «Повторить» исправит права через root</string>
+    <string name="service_log_retries_exhausted">failure: ретраи исчерпаны (%1$d/%2$d) — останавливаю сервис</string>
+    <string name="service_log_restart_disabled">failure: автоперезапуск выключен — останавливаю сервис</string>
+    <string name="service_log_retry_wait">retry %1$d/%2$d через %3$d с: %4$s</string>
+    <string name="service_log_retry_now">retry %1$d: перезапускаю харнесс</string>
+    <string name="service_log_foreground_denied_hint">харнесс не запущен: системе запрещён foreground-старт (Android 15+ не разрешает тип dataSync из BOOT_COMPLETED). Запустите вручную из приложения.</string>
+    <string name="service_log_pid_unknown">pid: не удалось определить pid процесса — killTree может оставить сирот (proot/node), порт может остаться занятым</string>
+    <string name="service_log_orphan_found">orphan: найден харнесс от прошлого запуска (pid %1$s) — останавливаю</string>
+    <string name="service_log_orphan_stopped">orphan: старый харнесс остановлен, порт свободен</string>
+    <string name="service_log_orphan_failed">orphan: не удалось остановить pid %1$s; порт %2$s может остаться занятым</string>
+
+    <!-- settings: providers/auth dialogs (used by the settings providers-auth section) -->
+    <string name="providers_clear_secrets_action">Удалить ключи провайдеров</string>
+    <string name="providers_clear_secrets_ask">Все сохранённые ключи будут удалены безвозвратно. Строки провайдеров останутся, их ключи придётся ввести заново.</string>
+    <string name="providers_clear_secrets_done">Ключи провайдеров удалены</string>
+    <string name="signout_ask_title">Выйти из аккаунта?</string>
+    <string name="signout_ask_message">Аккаунт DeepSeek будет отключён, сессия удалена. Ключи провайдеров останутся сохранёнными, если не выбрать удаление ниже.</string>
+    <string name="signout_ask_keys">Удалить сохранённые ключи провайдеров</string>
+</resources>

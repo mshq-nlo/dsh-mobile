@@ -1,0 +1,2011 @@
+
+
+/*!
+ * DSH mobile chat skin — a *visual only* overlay for the Harness web GUI.
+ *
+ * Where the real names come from (frontend 0.2.1-rc.5). The GUI is a shell plus
+ * client plugins fetched at runtime from /plugins/<combo>/client.js; every plugin
+ * embeds its CSS modules as a JS string and injects a <style data-plugin-css=...>
+ * tag into <head> *after* this stylesheet. So:
+ *   shell  dist/assets/index-BXV-oxvX.js + index-BNyAYEM7.css
+ *          -> shared primitives only: markdown (.md-code-block, .md-table-wide,
+ *             _markdown_1ypvv_5), dockkit panels (_splitColumn_6nhg2_28,
+ *             _tabStrip_6nhg2_237, _dockHint_6nhg2_601), terminal, dialogs.
+ *          -> it contains NO chat list, NO composer, NO app frame, NO sidebar
+ *             (grep for "sidebar"/"composer"/"New session" there returns 0).
+ *   @deepseek-ai/dsh-client-ui-layout        -> AppFrame: [class*="sidebarCol"],
+ *          rightbarCol, leadingSeat, data-shell-bottom/leading, data-side.
+ *   @deepseek-ai/dsh-client-ui-conversation  -> ConversationRoot + InputBar:
+ *          data-conversation-*, data-chat-flow wrapper, data-composer-*,
+ *          header data-window-drag, _crumbs/_headerActions, widthHandle.
+ *   @deepseek-ai/dsh-client-ui-chat          -> MessageItem (Sixlwa_bubble),
+ *          ChatView (data-chat-flow / data-chat-flow-kind), stats hooks.
+ * Because plugin <style> tags land after ours, layout-critical declarations carry
+ * !important; that is intentional, not sloppiness.
+ *
+ * Contract (do not break it when editing):
+ *  - This file is injected after the page loads (see WebShellView.injectSkin()).
+ *    It must never be required for the app to work: if every selector below stops
+ *    matching (another frontend version), the stock GUI must stay fully usable.
+ *  - Never `display: none` on body / #root / main / the conversation content or
+ *    scroll containers. Only desktop chrome that we positively identify is hidden.
+ *  - No `position: fixed` on layout roots. The composer is `position: sticky`
+ *    inside the page's own scroll container, so it follows the keyboard instead
+ *    of fighting `adjustResize`.
+ *  - Layout-changing rules (hiding the shell columns, forcing one grid track) are
+ *    gated behind `html[data-hx-skin]`, which only mobile-chat.js sets after it
+ *    has verified the three-column shell frame. Without the JS the page keeps its
+ *    stock desktop layout — degraded but never broken.
+ *  - Selectors prefer stable `data-*` hooks; hashed CSS-module class names are
+ *    only matched by their *local* part (e.g. [class*="sidebarCol"],
+ *    [class*="_primary"]) so a new build hash does not invalidate them. The one
+ *    ambiguous local name is "_bubble": the shell's _bubble_44yfq_1 is a TOOLTIP,
+ *    the chat bubble is the chat plugin's Sixlwa_bubble, hence the
+ *    [data-chat-flow-kind] scope on every bubble rule below.
+ *
+ * Verify a name before adding a rule:
+ *   Select-String -Path <bundle>/lib/client.js,<dist assets>/*.css,*.js -Pattern '<name>'
+ */
+
+/* ------------------------------------------------------------------ baseline */
+
+html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+}
+
+html,
+html[data-hx-skin] body {
+    max-width: 100%;
+    overflow-x: hidden;
+}
+
+html[data-hx-skin] body {
+    overscroll-behavior-y: none;
+}
+
+/* Chat-surface scale: one full-width column, slightly larger type, less inset.
+ * Two attributes give this rule higher specificity than the module class that
+ * also declares these custom properties, whatever order the stylesheets load in. */
+
+html[data-hx-skin] [data-conversation-content][data-conversation-region] {
+    --dsh-chat-content-width: 100%;
+    --dsh-chat-user-width: 100%;
+    --dsh-composer-card-max-width: 100%;
+    --dsh-composer-side-clearance: 8px;
+    --dsh-content-font-size: 15px;
+    --dsh-content-font-delta: 2px;
+    --dsh-composer-text-max-height: 40vh;
+}
+
+/* ------------------------------------------- shell: one column (JS-gated) --- */
+
+/* The shell frame gets its columns from an inline gridTemplateColumns style
+ * (56px rail + minmax(400px, 1fr) + right bar). A stylesheet !important rule
+ * beats that inline value; the JS shim sets the same value inline as a fallback
+ * for WebViews without :has(). */
+
+html[data-hx-skin] div:has(> [class*="sidebarCol"]) {
+    grid-template-columns: minmax(0, 1fr) !important;
+}
+
+/* Desktop chrome: left rail/sidebar, right panel, drag handles, status rows. */
+
+html[data-hx-skin] [class*="sidebarCol"],
+html[data-hx-skin] [class*="rightbarCol"],
+html[data-hx-skin] [class*="leadingSeat"],
+html[data-hx-skin] [data-shell-bottom],
+html[data-hx-skin] [data-shell-leading],
+html[data-hx-skin] [data-side="sidebar"],
+html[data-hx-skin] [data-side="rightbar"],
+html[data-hx-skin] [data-width-handle],
+html[data-hx-skin] [class*="widthHandle"] {
+    display: none !important;
+}
+
+/* Dockkit = the docked/floating panel kit of the right sidebar (Files, Terminal,
+ * Browser, preview panes) plus its drag-dock hints. It lives in the right column
+ * and is desktop-only; on a phone it is either squeezed or drag-armed, so hide
+ * the whole kit (hosts, columns, tab strips, float panes, dock hints). All names
+ * verified in the shell bundle + @deepseek-ai/dsh-client-ui-sidebar-right. */
+
+html[data-hx-skin] [data-dockkit-host],
+html[data-hx-skin] [data-dockkit-column],
+html[data-hx-skin] [data-dockkit-strip-scroll],
+html[data-hx-skin] [data-dockkit-tab-clipped],
+html[data-hx-skin] [class*="_dockHint"],
+html[data-hx-skin] [class*="_dockScrim"],
+html[data-hx-skin] [class*="_tabStrip"],
+html[data-hx-skin] [class*="_stripFill"],
+html[data-hx-skin] [class*="_stripChrome"],
+html[data-hx-skin] [class*="_splitColumn"] {
+    display: none !important;
+}
+
+/* --------------------------------------------------- header: slim title bar */
+
+/* 56px inline start = the room reserved for the floating drawer button (44px +
+ * 8px inset + 4px gap), so the title never hides under it. */
+
+html[data-hx-skin] header[data-window-drag] {
+    min-height: 0 !important;
+    padding: 6px 10px 6px 56px !important;
+    border-bottom: 0 !important;
+    background: transparent !important;
+    gap: 0 !important;
+}
+
+/* View tabs (Chat / Trajectory) stay on a phone: they are the only way to reach
+ * the trajectory view, so they are not hidden but made compact: one row of
+ * pills that scrolls horizontally instead of clipping its labels. The harness
+ * paints them as desktop underlines (13px label, 32px gap, 88px label cap,
+ * wrap enabled); every rule below is scoped to the header row.
+ *
+ * The tabs host is a Fragment, so it renders inside the
+ * div[data-slot="conversation.session.header"] wrapper (display: contents) and
+ * is NOT a direct child of <header>: match it as a descendant. */
+
+html[data-hx-skin] header[data-window-drag] div[class*="_tabs"] {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    box-sizing: border-box !important;
+    gap: 6px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    margin-top: 4px !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+}
+
+html[data-hx-skin] header[data-window-drag] [data-conversation-tabs] {
+    display: flex !important;
+    flex: 1 1 auto !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 6px !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    scrollbar-width: none !important;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+}
+
+html[data-hx-skin] header[data-window-drag] [data-conversation-tabs]::-webkit-scrollbar {
+    width: 0 !important;
+    height: 0 !important;
+}
+
+html[data-hx-skin] header[data-window-drag] [data-conversation-tabs] > button {
+    flex: 0 0 auto !important;
+    min-height: 26px !important;
+    padding: 4px 10px !important;
+    border: 0 !important;
+    border-radius: 999px !important;
+    font-size: 13px !important;
+    line-height: 18px !important;
+    font-weight: 500 !important;
+    white-space: nowrap !important;
+    color: var(--dsw-alias-label-tertiary) !important;
+    background: transparent !important;
+}
+
+/* The desktop underline turns into a filled pill, so the ::after bar goes. */
+
+html[data-hx-skin] header[data-window-drag] [data-conversation-tabs] > button::after {
+    display: none !important;
+}
+
+html[data-hx-skin] header[data-window-drag] [data-conversation-tabs] > button[aria-selected="true"] {
+    color: var(--dsw-alias-label-primary) !important;
+    background: var(--dsw-alias-bg-layer-2, rgba(127, 127, 127, 0.18)) !important;
+}
+
+html[data-hx-skin] header[data-window-drag] [data-conversation-tabs] [class*="_tabLabel"] {
+    display: block !important;
+    max-width: 42vw !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+}
+
+/* The "more views" (…) anchor keeps its slot at the end of the row. */
+
+html[data-hx-skin] header[data-window-drag] div[class*="_tabs"] [class*="_viewsMoreAnchor"] {
+    flex: 0 0 auto !important;
+    margin: 0 !important;
+    align-self: center !important;
+}
+
+/* Session actions: on a phone only the subagent catalog badge earns its width
+ * (it opens the subagent list, the harness owns the dropdown and its portal).
+ * Share / export / open-in-app / schedules / right-panel widgets stay hidden.
+ * Every child except the badge wrapper is hidden, so new providers cannot
+ * silently squeeze the title. */
+
+html[data-hx-skin] header[data-window-drag] [data-conversation-header-leading],
+html[data-hx-skin] header[data-window-drag] [data-conversation-header-corner],
+html[data-hx-skin] header[data-window-drag] [class*="_headerUtilities"],
+html[data-hx-skin] header[data-window-drag] [class*="_headerCorner"] {
+    display: none !important;
+}
+
+html[data-hx-skin] header[data-window-drag] [class*="_headerActions"] {
+    display: flex !important;
+    flex: 0 1 auto !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    gap: 0 !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+}
+
+html[data-hx-skin] header[data-window-drag] [class*="_headerActions"] > * {
+    display: none !important;
+}
+
+/* aria-haspopup="tree" is the catalog trigger: a stable ARIA contract, unlike
+ * the per-build CSS-module hash. Without :has() support the band stays hidden,
+ * i.e. the previous behaviour. */
+
+html[data-hx-skin] header[data-window-drag] [class*="_headerActions"] > *:has(button[aria-haspopup="tree"]) {
+    display: inline-flex !important;
+    align-items: center !important;
+    flex: 0 1 auto !important;
+    min-width: 0 !important;
+    max-width: 44vw !important;
+}
+
+html[data-hx-skin] header[data-window-drag] [class*="_headerActions"] button[aria-haspopup="tree"] {
+    display: inline-flex !important;
+    align-items: center !important;
+    flex-wrap: nowrap !important;
+    gap: 3px !important;
+    min-width: 0 !important;
+    max-width: 44vw !important;
+    min-height: 26px !important;
+    padding: 3px 4px !important;
+    border-radius: 8px !important;
+    font-size: var(--hx-fs-xs, 12px) !important;
+    line-height: 16px !important;
+    white-space: nowrap !important;
+}
+
+/* The visible label is a single text node ("8 subagents"): keep it on one line
+ * and ellipsize it, never wrap and never burst the title row. */
+
+html[data-hx-skin] header[data-window-drag] [class*="_headerActions"] button[aria-haspopup="tree"] > span:last-of-type {
+    display: block !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+}
+
+html[data-hx-skin] header[data-window-drag] [class*="_headerActions"] button[aria-haspopup="tree"] svg {
+    flex: none !important;
+    width: 14px !important;
+    height: 14px !important;
+}
+
+html[data-hx-skin] header[data-window-drag] [class*="_titleRow"] {
+    min-height: 24px !important;
+    padding-inline-start: 0 !important;
+    gap: 4px !important;
+}
+
+html[data-hx-skin] header[data-window-drag] [class*="_titleCluster"] {
+    gap: 6px !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+}
+
+html[data-hx-skin] header[data-window-drag] [class*="_crumbs"] {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+}
+
+html[data-hx-skin] header[data-window-drag] [class*="_crumb"] {
+    max-width: 40vw !important;
+    font-size: 15px !important;
+    line-height: 20px !important;
+}
+
+/* -------------------------------------------------- conversation scrollport */
+
+html[data-hx-skin] [data-conversation-scroll] {
+    scrollbar-gutter: auto !important;
+    margin-inline-end: 0 !important;
+    overscroll-behavior-y: contain;
+    scroll-padding-bottom: 8px;
+}
+
+html[data-hx-skin] [data-conversation-scroll] > * {
+    min-width: 0;
+}
+
+html[data-hx-skin] [data-conversation-scroll]::-webkit-scrollbar {
+    width: 0 !important;
+    height: 0 !important;
+}
+
+/* Chat scroller: the harness pads it 16px + 16px side clearance. */
+
+html[data-hx-skin] [data-conversation-scroll] div:has(> [data-chat-flow]) {
+    padding: 6px 12px 0 !important;
+}
+
+/* ------------------------------------------------------------- chat bubbles */
+
+html[data-hx-skin] [data-chat-flow] {
+    --dsh-chat-flow-gap: 12px !important;
+}
+
+/* User side: keep the harness bubble, just round it like a chat app. */
+
+html[data-hx-skin] [data-chat-flow-kind="user"] [class*="_bubble"],
+html[data-hx-skin] [data-chat-flow-kind="steering"] [class*="_bubble"] {
+    border-radius: 18px !important;
+    padding: 10px 14px !important;
+    font-size: 15px !important;
+    line-height: 22px !important;
+    max-width: 100% !important;
+}
+
+html[data-hx-skin] [data-chat-flow] [data-chat-flow-kind="user"] {
+    margin-top: 20px !important;
+}
+
+/* Assistant side: left-aligned soft bubble around the markdown answer. */
+
+html[data-hx-skin] [data-chat-flow] [data-chat-flow-kind="assistant-step"] > [data-slot="conversation.chat.node"] {
+    box-sizing: border-box;
+    max-width: 100%;
+    padding: 8px 12px;
+    border-radius: 18px;
+    background: var(--dsw-alias-bg-layer-1, rgba(127, 127, 127, 0.10));
+}
+
+/* ---------------------------------------------------------------- markdown */
+
+html[data-hx-skin] [data-chat-flow] [class*="_markdown"] {
+    font-size: 15px !important;
+    line-height: 1.62 !important;
+}
+
+html[data-hx-skin] [data-chat-flow] img {
+    max-width: 100% !important;
+    height: auto !important;
+}
+
+html[data-hx-skin] [data-chat-flow] a {
+    overflow-wrap: anywhere;
+}
+
+/* Code blocks scroll inside themselves, never the page. */
+
+html[data-hx-skin] [data-chat-flow] .md-code-block,
+html[data-hx-skin] [data-chat-flow] pre {
+    box-sizing: border-box !important;
+    max-width: 100% !important;
+}
+
+html[data-hx-skin] [data-chat-flow] .md-code-block {
+    border-radius: 12px !important;
+    overflow: hidden !important;
+}
+
+html[data-hx-skin] [data-chat-flow] pre {
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+}
+
+/* Wide markdown tables use column-width math that overflows a phone screen. */
+
+html[data-hx-skin] [data-chat-flow] .md-table-wide {
+    --dsh-table-spare: 0px !important;
+    --dsh-table-lead: 0px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin-inline-start: 0 !important;
+    padding-inline-start: 0 !important;
+    overflow-x: auto !important;
+}
+
+/* --------------------------------------------------------------- composer */
+
+/* Sticky (not fixed): the seat lives inside the page scroll container, so the
+ * Android keyboard resize simply shortens that container. */
+
+html[data-hx-skin] [data-composer-seat] {
+    position: sticky !important;
+    bottom: 0 !important;
+    padding: 6px 0 calc(env(safe-area-inset-bottom, 0px) + 8px) !important;
+    background: var(--dsw-alias-bg-base, #0b0d10) !important;
+    background: linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--dsw-alias-bg-base, #0b0d10) 0%, transparent) 0,
+        var(--dsw-alias-bg-base, #0b0d10) 32px
+    ) !important;
+}
+
+html[data-hx-skin] [data-composer-card] {
+    border-radius: 18px !important;
+    gap: 8px !important;
+    padding-top: 6px !important;
+}
+
+html[data-hx-skin] [data-composer-input],
+html[data-hx-skin] [data-composer-input] p {
+    font-size: 15px !important;
+    line-height: 22px !important;
+}
+
+html[data-hx-skin] [data-composer-input] {
+    min-height: 40px !important;
+    padding: 8px 10px 2px 12px !important;
+}
+
+/* The placeholder is absolutely positioned against the editor, so its inset
+ * must follow the padding above. */
+
+html[data-hx-skin] [data-composer-card] [data-composer-placeholder] {
+    inset: 8px 10px auto 12px !important;
+    font-size: 15px !important;
+    line-height: 22px !important;
+}
+
+html[data-hx-skin] [data-composer-card] > div[class*="_row"] {
+    padding: 0 6px 4px !important;
+}
+
+/* Send / stop: 44dp touch target. */
+
+html[data-hx-skin] [data-composer-card] [class*="_primary"] {
+    width: 44px !important;
+    height: 44px !important;
+    border-radius: 999px !important;
+}
+
+html[data-hx-skin] [data-composer-card] [class*="_add"] {
+    width: 44px !important;
+    height: 44px !important;
+}
+
+html[data-hx-skin] [data-composer-card] [class*="_select"] {
+    height: 44px !important;
+    max-width: min(46vw, 180px) !important;
+    padding-block: 0 !important;
+    font-size: 13px !important;
+}
+
+/* Turns / tokens footer. On desktop it sits under the composer; under a phone
+ * keyboard it is either hidden by `adjustResize` or unreadable, so the same
+ * React node is lifted to the top of the chat as a thin status strip right
+ * under the header. Only its position changes — the numbers keep updating in
+ * place.
+ *
+ * `--hx-stats-top` (header height) and `--hx-stats-h` (strip height) are
+ * published by the stats module in mobile-chat.js. `data-hx-stats="top"` is the
+ * gate: it is only set while the dock actually carries stats, so the hero
+ * screen and empty sessions keep the old hiding behaviour. */
+
+html[data-hx-skin] [data-composer-dock] {
+    display: none !important;
+}
+
+html[data-hx-skin][data-hx-stats="top"] [data-composer-dock] {
+    display: flex !important;
+    /* The strip is exactly one line, always. The dock's first block is a plugin
+     * slot: a running background job (or a subagent) adds a pill there, and with
+     * wrapping allowed that pill turned the strip into two rows — the row grew,
+     * the list padding below did not, and the numbers visibly jumped. Nothing in
+     * this strip is allowed to wrap or to push the row taller; whatever does not
+     * fit is clipped on the left, where the pill lives. */
+    flex-wrap: nowrap;
+    overflow: hidden;
+    white-space: nowrap;
+    position: fixed;
+    top: var(--hx-stats-top, 66px);
+    inset-inline: 0;
+    z-index: 5;
+    box-sizing: border-box;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    margin: 0 !important;
+    padding: 2px 14px 3px !important;
+    background: var(--dsw-alias-bg-base, #151517);
+    border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(255, 255, 255, 0.06));
+    font-size: var(--hx-fs-xs, 12px);
+    line-height: 1.2;
+    color: var(--dsw-alias-label-tertiary, #adb2b8);
+    pointer-events: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* Every direct child may shrink, never wrap. */
+html[data-hx-skin][data-hx-stats="top"] [data-composer-dock] > * {
+    min-width: 0;
+    flex: 0 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* The meter ("N tok") is the last child of the dock: pin it to the right edge so
+ * a job pill appearing on the left cannot move the numbers a single pixel. */
+html[data-hx-skin][data-hx-stats="top"] [data-composer-dock] > :last-child {
+    margin-inline-start: auto;
+    flex: none;
+}
+
+/* In the strip the pills are pure labels: no icons (they would double the
+ * height), no taps over the messages, no hover chrome. */
+
+html[data-hx-skin][data-hx-stats="top"] [data-composer-dock] [data-composer-stat] {
+    display: inline-flex !important;
+    pointer-events: none !important;
+    /* Tokens/tok-per-second tick on every streamed chunk; tabular digits stop the
+     * strip from twitching as the numbers grow. */
+    font-variant-numeric: tabular-nums;
+}
+
+html[data-hx-skin][data-hx-stats="top"] [data-composer-dock] svg {
+    display: none !important;
+}
+
+html[data-hx-skin][data-hx-stats="top"] [data-composer-dock] [class*="_pill"] {
+    display: inline-flex !important;
+    align-items: center;
+    min-height: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    color: inherit !important;
+    font-size: inherit !important;
+    line-height: inherit !important;
+    pointer-events: none !important;
+}
+
+html[data-hx-skin][data-hx-stats="top"] [data-composer-dock] [class*="_label"] {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: inherit !important;
+    line-height: inherit !important;
+    color: inherit !important;
+}
+
+/* Keep the strip's height reserved at the top of the message list, so the first
+ * message never starts underneath it. */
+
+html[data-hx-skin][data-hx-stats="top"] [class*="_scrollBody"] {
+    padding-top: var(--hx-stats-h, 0px) !important;
+}
+
+/* ----------------------------------------------------- stats / usage chrome */
+
+html[data-hx-skin] [data-session-stats-details],
+html[data-hx-skin] [data-session-stats-usage],
+html[data-hx-skin] [data-turn-usage-details] {
+    display: none !important;
+}
+
+/* Empty-state (hero) composer: a little less air above the card. */
+
+html[data-hx-skin] [data-content-phase="hero"] [class*="_composerHero"],
+html[data-hx-skin] [data-phase="hero"] [class*="_composerHero"] {
+    padding-bottom: 12px !important;
+}
+
+/* ------------------------------------------------- sessions drawer (mobile) */
+
+/* The sidebar column is never removed from the DOM: mobile-chat.js toggles
+ * html[data-hx-drawer="1"] and this block paints that same column as an
+ * off-canvas drawer. Nothing here exists without the JS gate. The drawer reuses
+ * the harness sidebar (its own "New Session" button and session list).
+ *
+ * Stacking: the harness overlay layer (.pI_x6G_overlayLayer, data-shell-overlay)
+ * is z-index 20 and hosts the real dialogs/menus (settings, shortcuts, account,
+ * plugin manager, session log...), tooltips sit at 100+ and the composer seat at
+ * 7. The whole drawer chrome therefore stays at 10..18 — above the chat, below
+ * every harness modal. */
+
+html[data-hx-skin] {
+    --hx-drawer-width: min(84vw, 320px);
+
+    /* Motion system: two curves and a five-step scale, so every transition in
+     * this file says the same thing. Entrances decelerate (--hx-ease-in); exits
+     * accelerate and run ~0.6x shorter (--hx-ease-out). The native side mirrors
+     * the same curve with PathInterpolator(0.2, 0, 0, 1). */
+    --hx-ease-in: cubic-bezier(0.2, 0, 0, 1);
+    --hx-ease-out: cubic-bezier(0.4, 0, 1, 1);
+    --hx-t-fast: 90ms;    /* press feedback */
+    --hx-t-base: 160ms;   /* colour / state */
+    --hx-t-enter: 200ms;  /* content appearing */
+    --hx-t-sheet: 240ms;  /* sheets and drawers */
+    --hx-t-exit: 140ms;   /* anything leaving */
+
+    /* Shape scale: 8 / 12 / 16 / 20, pills at 999. */
+    --hx-r-sm: 8px;
+    --hx-r-md: 12px;
+    --hx-r-lg: 16px;
+    --hx-r-xl: 20px;
+    --hx-r-pill: 999px;
+
+    /* Type scale: 12 / 14 / 16 / 20. Nothing below --hx-fs-xs for body copy.
+     * The steps are rem with a px floor: they follow the user's font-size
+     * preference (plain px ignored it — P2-18) but can never drop below the
+     * readable minimum. With the stock 16px root every step resolves to exactly
+     * the previous px value, so the agreed phone geometry does not move. */
+    --hx-fs-xs: max(12px, 0.75rem);
+    --hx-fs-sm: max(14px, 0.875rem);
+    --hx-fs-md: max(16px, 1rem);
+    --hx-fs-lg: max(20px, 1.25rem);
+
+    /* Drawer backdrop: starts transparent and grows with the sheet. */
+    --hx-dim: 0.42;
+
+    /* ------------------------------------------------------------ palette
+     * Everything the harness paints (surfaces, borders, labels, state colours)
+     * comes from its own --dsw-alias-* tokens, which flip with the harness
+     * theme, so the skin leaves those alone. These are the few colours the skin
+     * paints on its own. They are RGB triplets / whole shadow values because the
+     * alpha stays at the declaration site, so a light palette only has to flip
+     * the triplet. The values below are the dark ones, byte for byte, which is
+     * why the skin without `data-hx-theme` is identical to before. */
+    --hx-scrim-rgb: 0, 0, 0;          /* modal dim layer */
+    --hx-neutral-rgb: 127, 127, 127;  /* chips, banners, path rows */
+    --hx-ok-rgb: 34, 197, 94;         /* state tints, paired with the
+                                       * --dsw-alias-state-* label colours */
+    --hx-warn-rgb: 221, 134, 41;
+    --hx-err-rgb: 242, 90, 90;
+    --hx-switch-track: rgba(255, 255, 255, 0.16);
+    --hx-shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.22);
+    --hx-shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.5);
+}
+
+/* ------------------------------------------------------------ light palette */
+
+/*
+ * Single hook: `html[data-hx-theme="light"]`, set by the skin JS from the user's
+ * explicit theme preference — never from `prefers-color-scheme`, because the
+ * app theme is a setting, not a system fact. It must stay *after* the token
+ * block above: both selectors have the same specificity, so source order decides
+ * who wins.
+ *
+ * Only the tokens that genuinely need a different value on a light background
+ * are overridden; the rest are theme-neutral by construction:
+ *   - the scrim stays black (a modal dim is neutral) and keeps --hx-dim;
+ *   - the neutral triplet #7f7f7f reads as a light grey on white and as a light
+ *     grey on the dark surfaces too, so chips/rows keep the same weight;
+ *   - ok/warn/err are exactly the harness state colours, which are identical in
+ *     both harness palettes, so a tint can never drift from the label it pairs
+ *     with.
+ * What does change: white overlays would be invisible on white, and dark shadows
+ * are too heavy for a light UI.
+ *
+ * The surfaces/labels/borders themselves come from the harness palette (verified
+ * in @deepseek-ai/dsh-client-ui-theme/lib/client.js: `body{…}` is light,
+ * `body[data-ds-dark-theme]` is dark), so a light skin renders correctly only
+ * together with the harness theme switch — that half of P2-11 is web-bridge's.
+ */
+html[data-hx-theme="light"] {
+    /* The switch track's colour-mix fallback: 16% of the harness light label. */
+    --hx-switch-track: rgba(15, 17, 21, 0.16);
+    --hx-shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.12);
+    --hx-shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.2);
+
+    /* The harness never sets `color-scheme` (checked: only `prefers-color-scheme`
+     * appears in its theme plugin), so the UA-drawn bits — caret, ::selection,
+     * form-control defaults, native scrollbars — would otherwise follow the
+     * phone's system scheme while the UI is light. Pinned to light here, and
+     * only here, so the dark rendering keeps whatever the system gives it. */
+    color-scheme: light;
+}
+
+/* RTL note (P2-19): flow-axis geometry above uses logical properties
+ * (`margin-inline-*`, `padding-inline-*`, `border-inline-*`, `inset-inline`,
+ * `text-align: start`), so LTR rendering is byte-identical and RTL mirrors for
+ * free. Four left/right values below stay deliberately physical:
+ *   - the ☰ opener (`left: 8px`): the native FAB is physically top-right, so a
+ *     mirrored opener would collide with it in RTL;
+ *   - the drawer panel (`left: 0; right: auto`), its close button (`left: …`)
+ *     and the X glyph (`left: 50%` + `translate(-50%, -50%)`): the panel and its
+ *     `hx-drawer-in/out` keyframes translate along physical X, so flipping only
+ *     the anchor would slide the panel *into* the screen on RTL.
+ *   - the tab-pill underlay (`left: 0`) is fed by the JS-published physical
+ *     `--hx-tab-x` from getBoundingClientRect(), so the pair must stay physical.
+ */
+
+/* Opener: 44dp, theme-toned, fixed top-left (the native ☰ FAB lives top-right). */
+
+html[data-hx-skin] [data-hx-drawer-toggle] {
+    position: fixed;
+    top: calc(env(safe-area-inset-top, 0px) + 8px);
+    left: 8px;
+    z-index: 10;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 44px;
+    height: 44px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--dsw-alias-border-l3, rgba(127, 127, 127, 0.28));
+    border-radius: 14px;
+    background: var(--dsw-alias-bg-layer-1, rgba(127, 127, 127, 0.12));
+    color: var(--dsw-alias-label-primary, #e7eaf0);
+    box-shadow: var(--hx-shadow-sm);
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* Three bars, drawn with gradients: no icon font, no extra assets. */
+
+html[data-hx-skin] [data-hx-drawer-toggle]::before {
+    content: "";
+    width: 18px;
+    height: 12px;
+    background:
+        linear-gradient(currentColor, currentColor) 0 0 / 100% 2px no-repeat,
+        linear-gradient(currentColor, currentColor) 0 5px / 100% 2px no-repeat,
+        linear-gradient(currentColor, currentColor) 0 10px / 100% 2px no-repeat;
+    opacity: 0.9;
+}
+
+html[data-hx-skin][data-hx-drawer="1"] [data-hx-drawer-toggle] {
+    display: none;
+}
+
+/* Backdrop: taps close the drawer (handler is on the element itself). */
+
+html[data-hx-skin] [data-hx-drawer-backdrop] {
+    position: fixed;
+    inset: 0;
+    z-index: 12;
+    background: rgba(var(--hx-scrim-rgb), var(--hx-dim, 0.42));
+    /* The backdrop is painted together with the sheet, not before it: the dim
+     * arrives with the panel instead of flashing the whole screen first. */
+    animation: hx-drawer-fade var(--hx-t-enter) var(--hx-ease-in) both;
+}
+
+html[data-hx-skin][data-hx-drawer-state="closing"] [data-hx-drawer-backdrop] {
+    animation: hx-drawer-fade-out var(--hx-t-exit) var(--hx-ease-out) both;
+    pointer-events: none;
+}
+
+/* Close button sits just outside the drawer, over the dimmed area. */
+
+html[data-hx-skin] [data-hx-drawer-close] {
+    position: fixed;
+    top: calc(env(safe-area-inset-top, 0px) + 10px);
+    left: min(calc(var(--hx-drawer-width) + 10px), calc(100vw - 46px));
+    z-index: 18;
+    display: block;
+    width: 36px;
+    height: 36px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--dsw-alias-border-l3, rgba(127, 127, 127, 0.28));
+    border-radius: 999px;
+    background: var(--dsw-alias-bg-layer-1, rgba(20, 22, 26, 0.9));
+    color: var(--dsw-alias-label-primary, #e7eaf0);
+    box-shadow: var(--hx-shadow-sm);
+    -webkit-tap-highlight-color: transparent;
+}
+
+html[data-hx-skin] [data-hx-drawer-close]::before,
+html[data-hx-skin] [data-hx-drawer-close]::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 16px;
+    height: 2px;
+    border-radius: 2px;
+    background: currentColor;
+}
+
+html[data-hx-skin] [data-hx-drawer-close]::before {
+    transform: translate(-50%, -50%) rotate(45deg);
+}
+
+html[data-hx-skin] [data-hx-drawer-close]::after {
+    transform: translate(-50%, -50%) rotate(-45deg);
+}
+
+/* The drawer itself: the very same [class*="sidebarCol"] node, promoted to a
+ * fixed panel. Its React state is "expanded" while open (the JS clicks the
+ * harness toggle), so the real sidebar — session list + New Session — renders;
+ * the inline px width the sidebar sets on its root is stretched to the drawer. */
+
+html[data-hx-skin][data-hx-drawer="1"] [class*="sidebarCol"] {
+    display: block !important;
+    position: fixed !important;
+    top: 0 !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: auto !important;
+    width: var(--hx-drawer-width) !important;
+    height: auto !important;
+    min-width: 0 !important;
+    max-width: 100vw !important;
+    z-index: 16 !important;
+    overflow: hidden !important;
+    border-inline-end: 0 !important;
+    background: var(
+        --dsw-specific-sidebar-fill,
+        var(--dsw-alias-bg-base, #0b0d10)
+    ) !important;
+    box-shadow: var(--hx-shadow-lg) !important;
+    animation: hx-drawer-in var(--hx-t-sheet) var(--hx-ease-in) both;
+    will-change: transform;
+}
+
+/* Closing is a state, not the absence of one: the panel and the backdrop play
+ * their exit animations for --hx-t-exit before the JS drops the attributes. */
+html[data-hx-skin][data-hx-drawer-state="closing"] [class*="sidebarCol"] {
+    animation: hx-drawer-out var(--hx-t-exit) var(--hx-ease-out) both;
+    pointer-events: none;
+}
+
+html[data-hx-skin][data-hx-drawer="1"] [class*="sidebarCol"] > * {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 100% !important;
+}
+
+html[data-hx-skin][data-hx-drawer="1"] [class*="sidebarCol"] {
+    padding-top: env(safe-area-inset-top, 0px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html[data-hx-skin] [data-hx-drawer-backdrop],
+    html[data-hx-skin][data-hx-drawer="1"] [class*="sidebarCol"],
+    html[data-hx-skin][data-hx-drawer-state="closing"] [class*="sidebarCol"] {
+        animation: none;
+    }
+}
+
+@keyframes hx-drawer-in {
+    from {
+        transform: translate3d(-100%, 0, 0);
+    }
+    to {
+        transform: none;
+    }
+}
+
+@keyframes hx-drawer-out {
+    from {
+        transform: none;
+    }
+    to {
+        transform: translate3d(-100%, 0, 0);
+    }
+}
+
+@keyframes hx-drawer-fade {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes hx-drawer-fade-out {
+    from {
+        opacity: 1;
+    }
+    to {
+        opacity: 0;
+    }
+}
+/* ------------------------------------------------- word splitting / hyphens */
+
+/*
+ * Desktop DSH lets the browser hyphenate long words in narrow columns. On a phone
+ * every column is narrow, so Russian text turns into "При-\nвет!" — the hyphen
+ * dictionary kicks in on almost every line.
+ *
+ * ONLY `hyphens` is touched here, on purpose. An earlier attempt also forced
+ * `word-break: normal` and `overflow-wrap: break-word` onto every div/span, and
+ * that collapsed DSH's `min-content`-sized settings rows to one character wide:
+ * Account/General rendered "П" / "р" / "и" / "в" / "е" / "т", one letter per
+ * line. `hyphens` is inherited, so setting it on the root is enough to stop the
+ * automatic hyphenation everywhere, and it cannot affect box sizing at all.
+ */
+html[data-hx-skin] {
+    hyphens: none !important;
+    -webkit-hyphens: none !important;
+}
+
+/* The one place where a token really has to break: chat links (chat code
+ * blocks already scroll inside themselves and are handled further up). */
+html[data-hx-skin] [data-chat-flow] a {
+    overflow-wrap: anywhere !important;
+}
+
+/* ------------------------------------------------- settings rows on a phone */
+
+/*
+ * DSH sizes the settings dialog at 90vw and lays every row out as one flex line,
+ * with a hard `padding-right: 48px` on the text column — room it only needs for
+ * chrome it renders on desktop. In the 235px that are left on a phone the text
+ * gets 2–13px even without any hyphenation rule, so words stack one per line or
+ * spill over the control on the right. The Account card does not even fit: its
+ * avatar, name and "more" link need one line each.
+ *
+ * Scoped fixes, still without any `word-break`: the dialog uses the full width of
+ * the phone, the dead pad on the text column goes, text columns keep a readable
+ * minimum, and cards/rows are allowed to put their controls on a second line.
+ * The app's own rows all fit one line at desktop width, so nothing here changes
+ * anything on a wide screen.
+ */
+
+[data-shortcut-modal="settings"] {
+    width: calc(100vw - 8px) !important;
+    max-width: calc(100vw - 8px) !important;
+}
+
+[data-shortcut-modal="settings"] [class*="_options"] [class*="_rowText"] {
+    flex: 1 1 140px !important;
+    min-width: 120px !important;
+    padding-inline-end: 0 !important;
+}
+
+[data-shortcut-modal="settings"] [class*="_options"] [class*="_row"]:not([class*="_rowText"]) {
+    flex-wrap: wrap !important;
+}
+
+/* Account card: avatar + identity copy + the "more information" link. */
+[data-shortcut-modal="settings"] [class*="_options"] [class*="_card"] {
+    flex-wrap: wrap !important;
+}
+
+[data-shortcut-modal="settings"] [class*="_options"] [class*="_identity"] {
+    flex: 1 1 100% !important;
+}
+
+
+/* ------------------------------------------------------------------ harness settings */
+
+/* The Harness tab of the settings dialog (runtime controls and file access).
+ * It replaced the native launcher overlay, so it is plain page UI on purpose:
+ * nothing here is scoped outside [data-shortcut-modal="settings"]. */
+
+/* ------------------------------------------------- harness settings section */
+
+/*
+ * The mobile controls (Запустить / Остановить / Настройки) used to live in a
+ * native launcher overlay. They are now a normal settings section inside the
+ * harness' own dialog: this block styles only that section, scoped by
+ * `[data-shortcut-modal="settings"]`, using the `--dsw-alias-*` tokens the app
+ * already defines — so light/dark theme and future re-skins just work.
+ *
+ * React keeps its own panels mounted; switching to our tab only hides them and
+ * swaps in `.hx-set`, which is why nothing here touches the chat surface.
+ */
+
+/* The extra nav cell reuses the app's own navCell classes; this only makes sure
+ * a version bump that renames the "active" class still shows a highlight. */
+[data-shortcut-modal="settings"] [data-hx-harness-nav][aria-current="page"] {
+    background-color: var(--dsw-alias-button-ghost-active-fill, #43454a);
+}
+
+/* Our tab is active: neutralize React's active nav highlight and hide its panel
+ * without unmounting it (specificity beats the app's own `_active` rule). */
+[data-shortcut-modal="settings"][data-hx-harness-active="1"] [class*="_navCell"][class*="_active"]:not([data-hx-harness-nav]) {
+    background-color: transparent;
+}
+
+[data-shortcut-modal="settings"][data-hx-harness-active="1"] [class*="_options"] {
+    display: none;
+}
+
+/* ------------------------------------------------------------------ panel */
+
+[data-shortcut-modal="settings"] .hx-set {
+    display: none;
+    flex: 1 1 0%;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding: 2px 24px 28px;
+    font-family: var(--dsh-font-family-text-default, inherit);
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--dsw-alias-label-primary, #f9fafb);
+    hyphens: none;
+    -webkit-hyphens: none;
+    word-break: normal;
+    overflow-wrap: break-word;
+    scrollbar-width: thin;
+    scrollbar-color: var(--dsh-scrollbar-thumb, #65676b) transparent;
+}
+
+[data-shortcut-modal="settings"][data-hx-harness-active="1"] .hx-set {
+    display: block;
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__group {
+    margin: 0 0 22px;
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__group:first-child {
+    margin-top: 6px;
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__title {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1.25;
+    margin: 0 0 4px;
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__sub {
+    font-size: var(--hx-fs-xs, 12px);
+    line-height: 1.4;
+    color: var(--dsw-alias-label-tertiary, #adb2b8);
+    margin: 0 0 10px;
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__subTitle {
+    font-size: var(--hx-fs-xs, 12px);
+    font-weight: 600;
+    color: var(--dsw-alias-label-secondary, #cfd3d6);
+    margin: 12px 0 6px;
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__rowDesc + .hx-set__subTitle {
+    margin-top: 14px;
+}
+
+/* ------------------------------------------------------------------- card */
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__card {
+    background: var(--dsw-alias-settings-card-fill, #2c2c2e);
+    border: 1px solid var(--dsw-alias-settings-card-stroke, rgba(255, 255, 255, 0.2));
+    border-radius: var(--dsw-radius-lg, 16px);
+    padding: 0 14px;
+    margin: 0 0 10px;
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 0;
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__row + .hx-set__row,
+[data-shortcut-modal="settings"] .hx-set .hx-set__row + .hx-set__paths {
+    border-top: 1px solid var(--dsw-alias-border-l1, rgba(255, 255, 255, 0.06));
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__rowText {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__rowTitle {
+    display: block;
+    font-size: 14px;
+    line-height: 1.35;
+    font-weight: 400;
+    color: var(--dsw-alias-label-primary, #f9fafb);
+    word-break: normal;
+    overflow-wrap: break-word;
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__rowDesc {
+    display: block;
+    font-size: var(--hx-fs-xs, 12px);
+    line-height: 1.4;
+    color: var(--dsw-alias-label-tertiary, #adb2b8);
+    margin-top: 2px;
+    word-break: normal;
+    overflow-wrap: break-word;
+}
+
+[data-shortcut-modal="settings"] .hx-set code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.95em;
+    padding: 0 3px;
+    border-radius: 4px;
+    background: var(--dsw-alias-bg-layer-1, #232324);
+    overflow-wrap: anywhere;
+}
+
+/* ------------------------------------------------------------------- chip */
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 auto;
+    min-width: 0;
+    max-width: 50%;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: var(--hx-fs-xs, 12px);
+    line-height: 1.3;
+    color: var(--dsw-alias-label-secondary, #cfd3d6);
+    background: rgba(var(--hx-neutral-rgb), 0.16);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__row--stack {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__row--stack .hx-set__chip {
+    max-width: 100%;
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__chip .hx-set__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    flex: 0 0 auto;
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__chip--ok {
+    color: var(--dsw-alias-state-success-primary, #22c55e);
+    background: rgba(var(--hx-ok-rgb), 0.14);
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__chip--warn {
+    color: var(--dsw-alias-state-warn-label, #dd8629);
+    background: rgba(var(--hx-warn-rgb), 0.14);
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__chip--err {
+    color: var(--dsw-alias-state-error-secondary, #f25a5a);
+    background: rgba(var(--hx-err-rgb), 0.14);
+}
+
+/* ---------------------------------------------------------------- control */
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__switch {
+    position: relative;
+    flex: 0 0 auto;
+    width: 36px;
+    height: 20px;
+    padding: 2px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--hx-switch-track);
+    background: color-mix(in srgb, var(--dsw-alias-label-primary, #f9fafb) 16%, transparent);
+    cursor: pointer;
+    transition: background-color var(--hx-t-base, 160ms) var(--hx-ease-in, cubic-bezier(0.2, 0, 0, 1));
+    -webkit-tap-highlight-color: transparent;
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__switch::after {
+    content: "";
+    display: block;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--dsw-alias-switch-thumb, #adb2b8);
+    transition: transform var(--hx-t-base, 160ms) var(--hx-ease-in, cubic-bezier(0.2, 0, 0, 1)),
+        background-color var(--hx-t-base, 160ms) var(--hx-ease-in, cubic-bezier(0.2, 0, 0, 1));
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__switch[aria-checked="true"] {
+    background: var(--dsw-alias-button-contrast-fill, #f9fafb);
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__switch[aria-checked="true"]::after {
+    transform: translateX(16px);
+    background: var(--dsw-alias-bg-base, #151517);
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__switch:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+/* ---------------------------------------------------------------- buttons */
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 4px 0 6px;
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__btn {
+    appearance: none;
+    -webkit-appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-height: 28px;
+    padding: 0 12px;
+    border: 1px solid var(--dsw-alias-border-l2, rgba(255, 255, 255, 0.12));
+    border-radius: var(--dsw-radius-sm, 8px);
+    background: transparent;
+    color: var(--dsw-alias-label-primary, #f9fafb);
+    font-family: inherit;
+    font-size: var(--hx-fs-xs, 12px);
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__btn--primary {
+    background: var(--dsw-alias-button-primary-fill, #f9fafb);
+    border-color: transparent;
+    color: var(--dsw-alias-label-primary-foreground, #0f1115);
+    font-weight: 500;
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__btn--ghost {
+    border-color: transparent;
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__btn:active:not(:disabled) {
+    opacity: 0.8;
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__btn:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+/* -------------------------------------------------------------- mode list */
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__modes {
+    display: flex;
+    flex-direction: column;
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__mode {
+    appearance: none;
+    -webkit-appearance: none;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 11px 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__mode + .hx-set__mode {
+    border-top: 1px solid var(--dsw-alias-border-l1, rgba(255, 255, 255, 0.06));
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__radio {
+    flex: 0 0 auto;
+    width: 16px;
+    height: 16px;
+    margin-top: 1px;
+    border-radius: 50%;
+    border: 1px solid var(--dsw-alias-border-l3, rgba(255, 255, 255, 0.16));
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__mode[aria-checked="true"] .hx-set__radio {
+    border-color: var(--dsw-alias-button-primary-fill, #f9fafb);
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__mode[aria-checked="true"] .hx-set__radio::after {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--dsw-alias-button-primary-fill, #f9fafb);
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__modeText {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__risk {
+    display: inline-block;
+    margin-inline-start: 6px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: var(--hx-fs-xs, 12px);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    vertical-align: 1px;
+    color: var(--dsw-alias-state-error-secondary, #f25a5a);
+    background: rgba(var(--hx-err-rgb), 0.16);
+}
+
+/* ----------------------------------------------------------------- banner */
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__banner {
+    border-radius: var(--dsw-radius-md, 12px);
+    padding: 9px 11px;
+    margin: 8px 0;
+    font-size: var(--hx-fs-xs, 12px);
+    line-height: 1.45;
+    color: var(--dsw-alias-label-secondary, #cfd3d6);
+    background: rgba(var(--hx-neutral-rgb), 0.12);
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__banner--danger {
+    color: var(--dsw-alias-label-primary, #f9fafb);
+    background: rgba(var(--hx-err-rgb), 0.12);
+    border-inline-start: 2px solid var(--dsw-alias-state-error-secondary, #f25a5a);
+}
+
+/* ------------------------------------------------------------ path editor */
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__paths {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 0 0;
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__path {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: var(--dsw-radius-sm, 8px);
+    background: rgba(var(--hx-neutral-rgb), 0.12);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: var(--hx-fs-xs, 12px);
+    line-height: 1.35;
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__pathText {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-all;
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__x {
+    flex: 0 0 auto;
+    width: 22px;
+    height: 22px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--dsw-alias-label-tertiary, #adb2b8);
+    font-size: var(--hx-fs-xs, 12px);
+    line-height: 1;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__inputRow {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+    align-items: center;
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__inputRow .hx-set__input {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__inputRow .hx-set__btn {
+    flex: 0 0 auto;
+}
+
+/* ---------------------------------------------------------------- inputs */
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__input {
+    box-sizing: border-box;
+    width: 100%;
+    height: 34px;
+    padding: 0 12px;
+    border-radius: var(--dsw-radius-md, 12px);
+    border: 1px solid var(--dsw-alias-border-l2, rgba(255, 255, 255, 0.12));
+    background: var(--dsw-specific-input-major, #2c2c2e);
+    color: var(--dsw-alias-label-primary, #f9fafb);
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 1;
+    outline: none;
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__input--mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: var(--hx-fs-xs, 12px);
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__input::placeholder {
+    color: var(--dsw-alias-label-caption, #81858c);
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__input:focus {
+    border-color: var(--dsw-alias-border-l3, rgba(255, 255, 255, 0.24));
+}
+
+/* -------------------------------------------------------------- checkbox */
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__check {
+    appearance: none;
+    -webkit-appearance: none;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 8px 0;
+    border: 0;
+    background: transparent;
+    color: var(--dsw-alias-label-secondary, #cfd3d6);
+    font: inherit;
+    font-size: var(--hx-fs-xs, 12px);
+    line-height: 1.4;
+    text-align: start;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__checkBox {
+    flex: 0 0 auto;
+    width: 16px;
+    height: 16px;
+    margin-top: 1px;
+    border-radius: 4px;
+    border: 1px solid var(--dsw-alias-border-l3, rgba(255, 255, 255, 0.24));
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__check--on .hx-set__checkBox {
+    background: var(--dsw-alias-button-primary-fill, #f9fafb);
+    border-color: transparent;
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__check--on .hx-set__checkBox::after {
+    content: "";
+    width: 8px;
+    height: 4px;
+    border-inline-start: 1.6px solid var(--dsw-alias-label-primary-foreground, #0f1115);
+    border-bottom: 1.6px solid var(--dsw-alias-label-primary-foreground, #0f1115);
+    transform: rotate(-45deg) translateY(-1px);
+}
+
+/* ------------------------------------------------------------------- log */
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__log {
+    margin: 8px 0 4px;
+    max-height: 220px;
+    overflow: auto;
+    padding: 9px 10px;
+    border-radius: var(--dsw-radius-md, 12px);
+    border: 1px solid var(--dsw-alias-border-l1, rgba(255, 255, 255, 0.06));
+    background: var(--dsw-alias-bg-layer-1, #232324);
+    color: var(--dsw-alias-label-secondary, #cfd3d6);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: var(--hx-fs-xs, 12px);
+    line-height: 1.45;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+/* ----------------------------------------------------------------- flash */
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__flash {
+    min-height: 14px;
+    padding: 2px 0 20px;
+    font-size: var(--hx-fs-xs, 12px);
+    line-height: 1.4;
+    color: var(--dsw-alias-label-tertiary, #adb2b8);
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__flash--ok {
+    color: var(--dsw-alias-state-success-primary, #22c55e);
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__flash--err {
+    color: var(--dsw-alias-state-error-secondary, #f25a5a);
+}
+
+[data-shortcut-modal="settings"] .hx-set .hx-set__flash--warn {
+    color: var(--dsw-alias-state-warn-label, #dd8629);
+}
+
+/* ------------------------------------------------------ tablet / wide screens */
+
+/*
+ * Below 700px everything above is the phone layout and this block never matches
+ * (measured: at 471x985 the media query is inactive, so header 67/68 px,
+ * tablist 377x26, composer 455x102 and docSw 471 are untouched).
+ *
+ * From 700px up — tablet, landscape phone, external display — the single column
+ * would otherwise stretch to 800-1200 px, so the reading column is capped at
+ * 760 px and centred: chat flow, header rail (title row + tabs) and composer
+ * share the same rail, and the side padding grows from 12 to 24 px.
+ *
+ * Only geometry moves here. The drawer stays a modal overlay at every width: it
+ * is fixed, dimmed by its backdrop and never pushes the column, so opening it
+ * cannot reflow the conversation behind it (that reflow is what made the UI feel
+ * jumpy). With the drawer closed — the normal reading state — nothing overlaps
+ * the centred rail. A true split view (drawer reserving space instead of
+ * overlaying) would be a behaviour change in mobile-chat.js, not a CSS tweak.
+ *
+ * Not verifiable without the device: the real column width and the drawer
+ * overlap in landscape. Both depend only on this block matching, and the phone
+ * geometry is unaffected by construction.
+ */
+
+@media (min-width: 700px) {
+    /* 56px on both sides keeps the centred rail truly centred (the phone rule
+     * reserves 56px only on the inline start, for the ☰ button). */
+    html[data-hx-skin] header[data-window-drag] {
+        padding-inline: 56px !important;
+    }
+
+    html[data-hx-skin] header[data-window-drag] [class*="_titleRow"],
+    html[data-hx-skin] header[data-window-drag] div[class*="_tabs"] {
+        width: 100% !important;
+        max-width: 760px !important;
+        margin-inline: auto !important;
+    }
+
+    html[data-hx-skin] [data-conversation-scroll] div:has(> [data-chat-flow]) {
+        padding: 6px 24px 0 !important;
+    }
+
+    html[data-hx-skin] [data-chat-flow] {
+        max-width: 760px !important;
+        margin-inline: auto !important;
+    }
+
+    html[data-hx-skin] [data-composer-seat] {
+        padding-inline: 24px !important;
+    }
+
+    html[data-hx-skin] [data-composer-card] {
+        max-width: 760px !important;
+        margin-inline: auto !important;
+    }
+
+    html[data-hx-skin][data-hx-stats="top"] [data-composer-dock] {
+        padding-inline: 24px !important;
+    }
+}
+
+/* ------------------------------------------- app feel: drop the browser tells */
+
+/*
+ * Two things make a WebView read as "a web page in a frame": text is selectable
+ * anywhere (so a long tap on a tab, a header or a button starts a caret and the
+ * system copy toolbar), and taps flash the grey browser rectangle.
+ *
+ * Selection is therefore off by default and back ON only where copying is the
+ * actual intent: chat message bodies (`.data-chat-flow` covers user, assistant,
+ * tool-call, turn-error and turn-tail nodes), tool output, code, and anything the
+ * user types into (composer is `div[contenteditable=true]`, settings paths and
+ * API-key fields are real inputs).
+ */
+
+html[data-hx-skin],
+html[data-hx-skin] body {
+    -webkit-user-select: none !important;
+    user-select: none !important;
+    -webkit-touch-callout: none !important;
+    -webkit-tap-highlight-color: transparent !important;
+}
+
+/* Selectable: message content and tool output. */
+
+html[data-hx-skin] [data-chat-flow],
+html[data-hx-skin] [data-chat-flow] *,
+html[data-hx-skin] [data-slot="tool.call.toolview"],
+html[data-hx-skin] [data-slot="tool.call.toolview"] *,
+html[data-hx-skin] [data-slot="conversation.chat.node"],
+html[data-hx-skin] [data-slot="conversation.chat.node"] *,
+html[data-hx-skin] [data-slot="conversation.user.text.node"],
+html[data-hx-skin] [data-slot="conversation.user.text.node"] *,
+html[data-hx-skin] pre,
+html[data-hx-skin] pre *,
+html[data-hx-skin] code,
+html[data-hx-skin] kbd,
+html[data-hx-skin] samp {
+    -webkit-user-select: text !important;
+    user-select: text !important;
+    -webkit-touch-callout: default !important;
+}
+
+/* Selectable: everything the user types or edits. */
+
+html[data-hx-skin] input,
+html[data-hx-skin] textarea,
+html[data-hx-skin] [contenteditable="true"],
+html[data-hx-skin] [contenteditable="true"] *,
+html[data-hx-skin] [class*="_input"] {
+    -webkit-user-select: text !important;
+    user-select: text !important;
+    -webkit-touch-callout: default !important;
+}
+
+/* Chrome stays inert even if a message body leaks selection to its wrapper. */
+
+html[data-hx-skin] [data-slot="conversation.header"],
+html[data-hx-skin] [data-slot="conversation.header"] *,
+html[data-hx-skin] [data-conversation-tabs],
+html[data-hx-skin] [data-conversation-tabs] *,
+html[data-hx-skin] [data-slot="conversation.chat.turnTail"],
+html[data-hx-skin] [data-slot="conversation.chat.assistant-actions"],
+html[data-hx-skin] [data-slot="conversation.chat.assistant-actions"] *,
+html[data-hx-skin] [data-slot="sidebar"],
+html[data-hx-skin] [data-slot="sidebar"] * {
+    -webkit-user-select: none !important;
+    user-select: none !important;
+    -webkit-touch-callout: none !important;
+}
+
+/* --------------------------------------------------------------- motion */
+
+/*
+ * Rules of this section, so it stays smooth on a 471 px phone:
+ *  - only `transform` and `opacity` are animated (compositor-only, no layout),
+ *  - every duration and curve comes from the tokens above, no raw numbers,
+ *  - nothing is animated on scroll, resize or keyboard reveal: the composer, the
+ *    scrollport and the header keep their agreed geometry (header 67/68 px,
+ *    tablist 377x26, composer 455x102),
+ *  - no infinite motion at all: every animation here is one-shot,
+ *  - everything is disabled (not merely shortened) under
+ *    `prefers-reduced-motion: reduce`.
+ */
+
+/* Digits that keep their width: token counters, stats and the subagent badge
+ * would otherwise shift the whole strip on every update. */
+html[data-hx-skin] [data-composer-stat],
+html[data-hx-skin] [data-session-stats-usage],
+html[data-hx-skin] [data-session-stats-details],
+html[data-hx-skin] [data-turn-usage-details],
+html[data-hx-skin] [data-conversation-tabs] button,
+html[data-hx-skin] [data-conversation-tabs] [role="tab"] {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    /* Every control: press squeeze (transform) plus colour/opacity easing. */
+    html[data-hx-skin] button,
+    html[data-hx-skin] [role="button"],
+    html[data-hx-skin] [role="tab"],
+    html[data-hx-skin] [role="menuitem"],
+    html[data-hx-skin] [role="option"],
+    html[data-hx-skin] [role="switch"],
+    html[data-hx-skin] a {
+        -webkit-tap-highlight-color: transparent !important;
+        transition: transform var(--hx-t-fast) var(--hx-ease-in),
+            background-color var(--hx-t-base) var(--hx-ease-in),
+            color var(--hx-t-base) var(--hx-ease-in),
+            opacity var(--hx-t-base) var(--hx-ease-in),
+            border-color var(--hx-t-base) var(--hx-ease-in);
+    }
+
+    html[data-hx-skin] button:active,
+    html[data-hx-skin] [role="button"]:active,
+    html[data-hx-skin] [role="tab"]:active {
+        transform: scale(0.97);
+    }
+
+    /* Rows, labels and text fields: same language, no movement of the box. */
+    html[data-hx-skin] summary,
+    html[data-hx-skin] label,
+    html[data-hx-skin] input,
+    html[data-hx-skin] textarea,
+    html[data-hx-skin] select {
+        transition: background-color var(--hx-t-base) var(--hx-ease-in),
+            border-color var(--hx-t-base) var(--hx-ease-in),
+            color var(--hx-t-base) var(--hx-ease-in),
+            opacity var(--hx-t-base) var(--hx-ease-in);
+    }
+
+    /* Header pills (Chat / Trajectory / "N subagents") cross-fade instead of
+     * snapping. Deliberately per-control, not `[data-conversation-tabs] *`: a
+     * descendant wildcard puts a transition on every span in the strip. */
+    html[data-hx-skin] [data-conversation-tabs] button,
+    html[data-hx-skin] [data-conversation-tabs] [role="tab"],
+    html[data-hx-skin] [data-slot="conversation.session.header"] button,
+    html[data-hx-skin] [data-slot="conversation.session.header"] [role="button"] {
+        transition: background-color var(--hx-t-base) var(--hx-ease-in),
+            color var(--hx-t-base) var(--hx-ease-in),
+            opacity var(--hx-t-base) var(--hx-ease-in),
+            transform var(--hx-t-base) var(--hx-ease-in);
+    }
+
+    /* Sliding pill under the selected tab. The script measures the active tab
+     * and publishes --hx-tab-x/--hx-tab-w/--hx-tab-h; without it the pill stays
+     * hidden, so a changed frontend degrades to the plain cross-fade. The
+     * `left: 0` below is intentionally physical: it is paired with the physical
+     * --hx-tab-x translate (see the RTL note in the drawer section). */
+    html[data-hx-skin] [data-conversation-tabs] {
+        position: relative;
+    }
+
+    html[data-hx-skin] [data-conversation-tabs]::after {
+        content: "";
+        position: absolute;
+        z-index: 0;
+        left: 0;
+        top: 0;
+        width: var(--hx-tab-w, 0px);
+        height: var(--hx-tab-h, 26px);
+        transform: translate3d(var(--hx-tab-x, 0px), var(--hx-tab-y, 0px), 0);
+        border-radius: var(--hx-r-sm);
+        background: var(--dsw-alias-bg-layer-2, rgba(127, 127, 127, 0.16));
+        opacity: 0;
+        pointer-events: none;
+        transition: transform var(--hx-t-enter) var(--hx-ease-in),
+            width var(--hx-t-enter) var(--hx-ease-in),
+            opacity var(--hx-t-base) var(--hx-ease-in);
+    }
+
+    html[data-hx-skin][data-hx-tabs-ready] [data-conversation-tabs]::after {
+        opacity: 1;
+    }
+
+    /* A message that arrives while the user is looking at the chat. */
+    html[data-hx-skin] [data-chat-flow] .hx-enter {
+        animation: hx-enter var(--hx-t-enter) var(--hx-ease-in) both;
+    }
+
+    /* An expanded tool call / details body unfolds: clip-path, never height. */
+    html[data-hx-skin] details[open] > * {
+        animation: hx-unfold var(--hx-t-enter) var(--hx-ease-in) both;
+    }
+
+    /* Send <-> stop: the new control pops in instead of hard-swapping. */
+    html[data-hx-skin] .hx-pop {
+        animation: hx-pop var(--hx-t-base) var(--hx-ease-in) both;
+    }
+
+    /* Copy: a short green confirmation on the button itself (no toast). */
+    html[data-hx-skin] .hx-copied {
+        animation: hx-copied 1.2s var(--hx-ease-in) both;
+    }
+
+
+    /* Settings / Harness panel and any harness dialog: rise into place. */
+    html[data-hx-skin] [data-shortcut-modal],
+    html[data-hx-skin] [role="dialog"] {
+        animation: hx-panel var(--hx-t-enter) var(--hx-ease-in) both;
+    }
+
+    html[data-hx-skin] [data-hx-drawer-backdrop] {
+        animation: hx-drawer-fade var(--hx-t-enter) var(--hx-ease-in) both;
+    }
+
+    html[data-hx-skin] [data-slot="conversation.input.right"] button:active,
+    html[data-hx-skin] [data-slot="conversation.input.left"] button:active {
+        transform: scale(0.94);
+    }
+}
+
+/* Reduced motion: no entrances, no caret, no sliding pill - but the same DOM
+ * and the same final state, so nothing depends on an animation completing. */
+@media (prefers-reduced-motion: reduce) {
+    html[data-hx-skin] [data-shortcut-modal],
+    html[data-hx-skin] [role="dialog"],
+    html[data-hx-skin] details[open] > *,
+    html[data-hx-skin] .hx-pop,
+    html[data-hx-skin] .hx-copied,
+
+    html[data-hx-skin] [data-conversation-tabs]::after {
+        transition: none !important;
+    }
+}
+
+@keyframes hx-enter {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes hx-fade {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes hx-unfold {
+    from {
+        opacity: 0;
+        transform: translateY(-4px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes hx-pop {
+    from {
+        opacity: 0;
+        transform: scale(0.86);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes hx-copied {
+    0% {
+        background-color: rgba(var(--hx-ok-rgb), 0);
+    }
+    18% {
+        background-color: rgba(var(--hx-ok-rgb), 0.22);
+    }
+    100% {
+        background-color: rgba(var(--hx-ok-rgb), 0);
+    }
+}
+
+
+@keyframes hx-panel {
+    from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.985);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+/* ------------------------------------------------ in-app code & image viewer */
+
+/*
+ * Full-screen overlay owned by the skin (see the viewer module in mobile-chat.js).
+ * It exists because the harness's own preview belongs to a desktop side pane: on a
+ * phone the tool call expands into an empty body. Everything here is inert until
+ * <html data-hx-viewer> and .hx-viewer[hidden] are toggled by the script.
+ */
+
+.hx-viewer {
+    position: fixed;
+    inset: 0;
+    z-index: 500;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    background: var(--dsw-alias-bg-base, #151517);
+    color: var(--dsw-alias-label-primary, #eceef0);
+}
+
+.hx-viewer[hidden] {
+    display: none !important;
+}
+
+.hx-viewer__bar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    box-sizing: border-box;
+    padding: calc(6px + env(safe-area-inset-top, 0px)) 10px 6px;
+    border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(255, 255, 255, 0.08));
+    background: var(--dsw-alias-bg-layer-1, #1c1d20);
+    font-size: 12px;
+}
+
+.hx-viewer__title {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--dsw-alias-label-secondary, #cfd3d6);
+}
+
+.hx-viewer__tools {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+}
+
+.hx-viewer__btn {
+    min-width: 38px;
+    height: 34px;
+    padding: 0 8px;
+    border: 1px solid var(--dsw-alias-border-l2, rgba(255, 255, 255, 0.12));
+    border-radius: 10px;
+    background: var(--dsw-alias-bg-layer-2, rgba(127, 127, 127, 0.14));
+    color: inherit;
+    font: inherit;
+    font-size: 13px;
+    line-height: 32px;
+    text-align: center;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.hx-viewer__btn:active {
+    background: var(--dsw-alias-interactive-bg-hover, rgba(127, 127, 127, 0.24));
+}
+
+/* Zoom and copy only make sense for one of the two kinds. */
+.hx-viewer[data-kind="code"] .hx-viewer__zoom,
+.hx-viewer[data-kind="image"] .hx-viewer__copy {
+    display: none !important;
+}
+
+.hx-viewer__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+}
+
+.hx-viewer__code {
+    margin: 0;
+    padding: 10px 12px calc(28px + env(safe-area-inset-bottom, 0px));
+    font-family: var(--ds-font-family-code, ui-monospace, "SF Mono", Menlo, monospace);
+    font-size: 12px;
+    line-height: 1.55;
+    white-space: pre;
+    tab-size: 4;
+    color: var(--dsw-alias-label-primary, #eceef0);
+}
+
+.hx-viewer__image {
+    display: block;
+    max-width: none;
+    transform-origin: 0 0;
+    will-change: transform;
+}
+
+/* Tapping an image in the chat opens it, so say so with the cursor and drop the
+ * long-press "save image" sheet — the overlay's own actions are the way out. */
+html[data-hx-skin] [data-chat-flow] img {
+    cursor: zoom-in;
+}

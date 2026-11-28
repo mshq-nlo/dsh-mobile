@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher foreground: a terminal prompt ">_" inside a rounded square. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#4F8DF7"
+        android:pathData="M36,40 L36,44.5 L48.5,54 L36,63.5 L36,68 L55,54 Z" />
+    <path
+        android:fillColor="#3DDC97"
+        android:pathData="M58,63.5 L74,63.5 L74,68 L58,68 Z" />
+    <path
+        android:fillColor="#E6EDF7"
+        android:fillAlpha="0.14"
+        android:pathData="M54,28 m-0,0 a26,26 0 1,0 0,52 a26,26 0 1,0 0,-52" />
+</vector>

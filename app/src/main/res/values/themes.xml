@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Forced dark Material 3 shell: no action bar, edge to edge.
+         windowLightNavigationBar (API 27) and the *Contrast flags (API 29) are NOT set
+         here: minSdk is 26 and a values-level attribute would fail lint/older runtimes.
+         MainActivity applies them programmatically under a version guard. -->
+    <style name="Theme.Harness" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/harness_accent</item>
+        <item name="colorOnPrimary">@color/harness_black</item>
+        <item name="colorPrimaryContainer">@color/harness_accent_dim</item>
+        <item name="colorOnPrimaryContainer">@color/harness_text</item>
+        <item name="colorSecondary">@color/harness_ok</item>
+        <item name="colorOnSecondary">@color/harness_black</item>
+        <item name="colorSurface">@color/harness_surface</item>
+        <item name="colorOnSurface">@color/harness_text</item>
+        <item name="colorSurfaceVariant">@color/harness_surface_alt</item>
+        <item name="colorOnSurfaceVariant">@color/harness_text_dim</item>
+        <item name="colorOutline">@color/harness_divider</item>
+        <item name="colorError">@color/harness_danger</item>
+        <item name="colorOnError">@color/harness_black</item>
+        <item name="android:colorBackground">@color/harness_bg</item>
+        <item name="colorOnBackground">@color/harness_text</item>
+        <item name="android:windowBackground">@color/harness_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:textColorPrimary">@color/harness_text</item>
+        <item name="android:textColorSecondary">@color/harness_text_dim</item>
+        <!-- Same motion language as the web skin: enter decelerating, leave
+             faster. Window animations follow the system "Animation scale"
+             developer setting, so 0x disables them for free. -->
+        <item name="android:windowAnimationStyle">@style/Animation.Harness.Window</item>
+    </style>
+
+    <!--
+      Optional "follow the system theme" shell (review P2-11).
+
+      Deliberately applied nowhere: Theme.Harness above stays forced-dark, so the look
+      the user has today cannot change. This style only makes light mode expressible in
+      resources. Switching to it needs code: setTheme(R.style.Theme_Harness_System)
+      before super.onCreate(), a stored preference for the choice, and the
+      ContextCompat.getColor(R.color.harness_*) call sites moved to theme attributes -
+      that is why the palette here is sys_*. The page inside the WebView keeps its own
+      dark skin regardless of this style.
+
+      windowLightNavigationBar (API 27) and the *Contrast flags (API 29) are left out
+      like above: MainActivity applies them under a version guard, and for light mode
+      it has to flip them per theme.
+
+      Lint reports Theme_Harness_System (and the sys_* palette it points at) as
+      UnusedResources. That is the deliberate state of the scaffolding, not a defect:
+      the style becomes live in the same commit that adds the theme switch.
+    -->
+    <style name="Theme.Harness.System" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/sys_accent</item>
+        <item name="colorOnPrimary">@color/sys_on_accent</item>
+        <item name="colorPrimaryContainer">@color/sys_accent_dim</item>
+        <item name="colorOnPrimaryContainer">@color/sys_text</item>
+        <item name="colorSecondary">@color/sys_ok</item>
+        <item name="colorOnSecondary">@color/sys_on_accent</item>
+        <item name="colorSurface">@color/sys_surface</item>
+        <item name="colorOnSurface">@color/sys_text</item>
+        <item name="colorSurfaceVariant">@color/sys_surface_alt</item>
+        <item name="colorOnSurfaceVariant">@color/sys_text_dim</item>
+        <item name="colorOutline">@color/sys_divider</item>
+        <item name="colorError">@color/sys_danger</item>
+        <item name="colorOnError">@color/sys_on_accent</item>
+        <item name="android:colorBackground">@color/sys_bg</item>
+        <item name="colorOnBackground">@color/sys_text</item>
+        <item name="android:windowBackground">@color/sys_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">@bool/sys_light_system_bars</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:textColorPrimary">@color/sys_text</item>
+        <item name="android:textColorSecondary">@color/sys_text_dim</item>
+        <item name="android:windowAnimationStyle">@style/Animation.Harness.Window</item>
+    </style>
+
+    <style name="Animation.Harness.Window" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/hx_activity_in</item>
+        <item name="android:activityOpenExitAnimation">@anim/hx_activity_prev_out</item>
+        <item name="android:activityCloseEnterAnimation">@anim/hx_activity_prev_in</item>
+        <item name="android:activityCloseExitAnimation">@anim/hx_activity_out</item>
+    </style>
+</resources>

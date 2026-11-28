@@ -1,0 +1,1 @@
+{"format":1,"arch":"arm64","rootfs":{"file":"rootfs.bin","bytes":144813842,"sha256":"1687c661018dcd68c4a3122456b22d64ca178e981747fe7728393e8837c79f71"},"proot":{"file":"proot-aarch64.bin","bytes":135389,"sha256":"a05af1868181c56ecdadb798f539383bde0f1709bc022b2710a97c1f840adb33"},"nodeVersion":"24.21.0","dshVersion":"0.2.1-rc.5","pnpmVersion":"11.28.5"}

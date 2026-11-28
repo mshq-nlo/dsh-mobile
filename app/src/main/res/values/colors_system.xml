@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Light palette for the optional "follow the system" shell (review P2-11).
+
+  Nothing in the shipped dark theme reads these names: `Theme.Harness` keeps using
+  the literal dark palette of colors.xml, so the look the user has today cannot
+  change. They exist for `Theme.Harness.System` (themes.xml), which is inert until
+  an activity selects it - see the report for the exact Kotlin touch points.
+
+  In dark system mode the same names resolve to the dark values, which live in
+  values-night/colors_system.xml - that is why the palette is duplicated under its
+  own sys_* names instead of overriding harness_* (an override would repaint the
+  default theme for every user whose phone is in light mode).
+
+  Lint lists all eleven of these as UnusedResources. Expected, not an oversight:
+  this is the target palette of the theme switch that is not wired yet. Delete the
+  whole option when it is dropped - never a single name, or the light theme breaks.
+-->
+<resources>
+    <color name="sys_bg">#F6F7F9</color>
+    <color name="sys_surface">#FFFFFF</color>
+    <color name="sys_surface_alt">#EDF0F5</color>
+    <color name="sys_divider">#D3DAE4</color>
+    <color name="sys_accent">#2F6FE0</color>
+    <color name="sys_accent_dim">#C7D8F7</color>
+    <color name="sys_on_accent">#FFFFFF</color>
+    <color name="sys_text">#14181F</color>
+    <color name="sys_text_dim">#5A6879</color>
+    <color name="sys_danger">#C0392B</color>
+    <color name="sys_ok">#1E8E5A</color>
+</resources>

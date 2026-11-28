@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- See values/bools.xml: dark chrome gets light system-bar icons. Unused while the
+     "follow the system" option is off - intentional, keep. -->
+<resources>
+    <bool name="sys_light_system_bars">false</bool>
+</resources>

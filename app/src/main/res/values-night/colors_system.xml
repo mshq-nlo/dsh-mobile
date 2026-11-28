@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Dark half of the system-following palette (review P2-11): the same hex values the
+  forced-dark `Theme.Harness` uses, so a user who picks "as in system" on a dark
+  phone sees exactly the current look.
+
+  Also reported as UnusedResources while the option is off - keep, see
+  values/colors_system.xml for the reasoning.
+-->
+<resources>
+    <color name="sys_bg">#0B0F14</color>
+    <color name="sys_surface">#121820</color>
+    <color name="sys_surface_alt">#1A2230</color>
+    <color name="sys_divider">#223040</color>
+    <color name="sys_accent">#4F8DF7</color>
+    <color name="sys_accent_dim">#2A4A80</color>
+    <color name="sys_on_accent">#000000</color>
+    <color name="sys_text">#E6EDF7</color>
+    <color name="sys_text_dim">#93A4BC</color>
+    <color name="sys_danger">#FF6B6B</color>
+    <color name="sys_ok">#3DDC97</color>
+</resources>

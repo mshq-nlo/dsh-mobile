@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Dark system-bar icons belong to a light chrome: with the light palette the bars
+  are drawn over a near-white background, so windowLightStatusBar /
+  windowLightNavigationBar must be true. values-night/bools.xml flips them back.
+  Lint reports sys_light_system_bars as UnusedResources while the "follow the
+  system" option is off - intentional, do not delete (see colors_system.xml).
+-->
+<resources>
+    <bool name="sys_light_system_bars">true</bool>
+</resources>
