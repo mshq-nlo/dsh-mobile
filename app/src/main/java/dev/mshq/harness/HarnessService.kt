@@ -217,7 +217,6 @@ class HarnessService : Service() {
                     .onSuccess { report -> if (!report.ok) HarnessBus.appendLog("config seed: ${report.text()}") }
                     .onFailure { HarnessBus.appendLog("config seed: ${it.message}") }
 
-                // OpenCode Zen shim was removed on purpose (free tier answers 429 without a session); nothing starts it any more.
 
                 val plan = Sandbox.plan(this@HarnessService, settings, spec)
                 plan.warnings.forEach { HarnessBus.appendLog("plan: $it") }

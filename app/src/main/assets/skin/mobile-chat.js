@@ -3203,7 +3203,7 @@
         bodyEl.scrollLeft = 0;
     }
 
-    function openCode(text, title) {
+    function showCode(text, title) {
         var value = (text || "").replace(/\s+$/, "");
         if (!value) return false;
         if (value.length > MAX_TEXT) {
@@ -3266,7 +3266,7 @@
             if (text && text.trim()) {
                 event.preventDefault();
                 event.stopPropagation();
-                openCode(text, fileName(text));
+                showCode(text, fileName(text));
             }
         }
     }

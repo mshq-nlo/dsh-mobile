@@ -41,10 +41,6 @@
 - `swapIn()` больше не стирает бэкап: предыдущая генерация остаётся как `rootfs.bak-<ts>` (хранится одна, старые чистит `pruneOldBackups`). Это же использует `reset()`.
 - `postInstall()` (раскладка конфигов) выполняется уже после успешной подмены.
 
-## 2.5. OpenCode Zen
-
-Выпилен полностью, вариант «вернуть запуск» не выбирали. Удалены: `providers/ZenShim.kt`, `assets/zen/*` (шим, package.json, seed-сессия), `docs/ZEN.md`; из `Contracts`/`SettingsStore`/`ProviderStore`/`ConfigWriter`/`SettingsActivity`/`strings.xml` убраны `ZenConfig`, `AppSettings.zen`, `ProviderKind.OPENCODE_ZEN`, встроенный провайдер `opencode-zen`, `ZEN_*`-константы, `seedZen`, zen-ветка credentials и zen-блок `harness-mobile.json`. Старые prefs с ключом `zen` игнорируются: неизвестный ключ не роняет парсинг, а строка провайдера с неизвестным `kind` отбрасывается, чтобы мёртвый маршрут на `127.0.0.1:8788` не воскрес.
-
 ## 2.6. Выбор папки
 
 `NativeBridge.pickPath()` теперь запускает пикер через `host.runOnUiThread` (метод `@JavascriptInterface` вызывается не на UI-потоке), защищён от двойного запуска (`pickerBusy`). `onTreePicked` валидирует URI: принимается только `com.android.externalstorage.documents`, `DocumentsContract.getTreeDocumentId`, тома `primary`/`home`/`XXXX-XXXX` → реальный путь `/storage/...`; неизвестный провайдер (Downloads/Drive/MTP) больше не возвращается как «путь», а отдаёт `{error: ...}` в `window.HarnessUI.onPathPicked` плюс toast. Persistable-грант берётся на успешный выбор и отпускается при отмене, отказе, замене и в `destroy()`.
